@@ -1,0 +1,42 @@
+
+here is my idea for the forge system:
+User can: 
+- Forge
+- Reforge
+for Forge: user can craft a weapon of choice, the material is money and resources drop by the enemy or two lower tier item
+Reforge: Reroll the substat
+----
+The higher tier: max substat value is higher
+
+
+
+Stat:
+ATK
+DEF
+SPEED (affect dodge, attack speed)
+
+Special slot: (take 2)
+heal power
+CritRate
+CritDamage
+Cool down
+
+flow:
+start: user forge a sword (choose stat, user can choose Special slot by paying more resource)
+Newly created item will have randomly based stat: like: ATK 10, DEF 5, SPEED 6, Cool down -1%, CritRate 2%
+Stat is displayed as a chart like pokemon EV/IV
+=> user reforge: each reforge apply a percentage to a stat:
+example:
+ATK: + 2%
+DEF: + 1%
+SPEED -2%
+CD -4%
+CritRate +6%
+
+The sum of percentage guarantee at least 0%
+user can choose to apply the reforge or discard
+the displayed value is rounded but the true value is stored 
+
+to upgrade the tier of the weapon, user can forge a new sword or merge 2+ maxed level lower tier. The merge mechanic make user never stuck forever
+
+The attack may have elemental, and the elemental can be interact with each other for higher damage

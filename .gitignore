@@ -1,0 +1,13 @@
+# Local tool and editor logs
+debug.log
+
+# Godot generated files
+.godot/
+
+# Local exports and builds
+build/
+exports/
+
+# OS metadata
+.DS_Store
+Thumbs.db
