@@ -40,3 +40,184 @@ the displayed value is rounded but the true value is stored
 to upgrade the tier of the weapon, user can forge a new sword or merge 2+ maxed level lower tier. The merge mechanic make user never stuck forever
 
 The attack may have elemental, and the elemental can be interact with each other for higher damage
+
+ROADMAP:
+
+How stages and waves work: each stage is 5 waves, each wave has 3 subwave. each subwave is some enemy unit
+victory: beat all subwave in a wave
+defeat: all unit lost or ran out of time
+idle reward: cap 5h, each enemy have a different gold drop amount and material drop rate
+What the player actively does during combat -> Player choose ultimate skill
+
+When new features unlock -> we will walkthrough user after each stage
+
+
+3. Define the battle model
+
+- Battlefield boundaries: just a small rectangle field, after a wave, user move a little -> next wave
+- How heroes choose targets: closest
+- How enemies choose targets: Target (but enemy has cooldown skill, which can be target other hero)
+- How preferred zones and attack ranges work: a circle?
+- Basic attack timing -> timed cool down and at least one enemy in range
+- Whether units can pass through one another: Ally only
+- What happens when the front line collapses: Enemy advanced
+- Damage, defense, healing, dodge, and critical-hit rules: damage = attack * multiplier * crit_damage_rate - defense, dodge and critical hit is ratio based
+- Cooldown behavior: time
+- Death, victory, defeat, and wave-transition rules: automatically continue if victory. if death -> back to infinite wave (with weaker enemy, user can press a button to continue with the main waves)
+- Buff, debuff, and status-effect foundations:  we will design this later along with heroes skills
+- Whether elements exist in the first prototype: yes
+We can postpone exact animation and movement values.
+
+those 3 for now, can you review?
+and can you check the draw io file, create a duplicate of the flow  tab, then improve, edit it for me :D
+
+
+
+
+4. Define the hero data model
+For every hero, we currently expect:
+Identity
+├── Name and presentation
+├── Role
+├── Element
+├── Weapon type
+├── Preferred zone
+└── Attack range
+
+Progression
+├── Current level
+├── Maximum level
+├── Base stats
+├── Growth per level
+├── Duplicate rank
+└── Skill levels
+
+Combat kit
+├── Basic attack
+├── Active Skill
+├── Automatic Skill
+└── Passive Skill
+We should decide:
+- Final core stat list
+- Relationship between roles and stats
+- Whether weapon and element are fixed
+- Maximum initial level
+- How duplicates raise caps
+- Upgrade-resource categories
+- Passive stacking rules
+We should then design only three prototype heroes:
+- One tank
+- One damage dealer
+- One healer or support
+Five can fight eventually, but three are enough to validate interactions first.
+
+Deliverable: hero schema plus three example hero sheets.
+5. Define equipment boundaries
+The forge concept is strong, but combat needs to know:
+- How many equipment slots each hero has
+- Whether weapon types restrict equipment
+- Whether equipment modifies raw stats or final stats
+- Stat calculation order
+- Whether equipment can grant effects beyond numbers
+- What happens to equipment when changing squads
+- Final merge result level
+- How promoted equipment relates to new-tier limits
+Deliverable: equipment schema and one complete example weapon lifecycle.
+6. Define progression and economy boundaries
+We should not balance exact numbers yet. We should define where resources come from and where they go.
+Resource	Main sources	Main uses
+Gold Coins	Battle, idle rewards	Levels, skills, forging
+Ores	Stages, enemies	Equipment and Base
+Diamonds	Premium/rewards	Gacha and selected premium actions
+Duplicate credit	Duplicate pulls	Raising hero caps
+
+
+We must decide:
+- Hero-level costs
+- Skill-level costs
+- Forge/reforge costs
+- Gacha currency and duplicate handling
+- Offline reward limits
+- Which progression systems unlock first
+- Whether resource shortages create interesting choices
+Deliverable: a source-and-sink map, without final prices.
+7. Define save and offline behavior
+This must be planned before implementation because it affects almost everything.
+
+Decide what gets saved:
+- Heroes and their progression
+- Equipment and forge history
+- Squad composition
+- Current stage and wave
+- Resources
+- Auto-cast preferences
+- Base progress
+- Last logout timestamp
+Also decide:
+- Local save initially or server-backed
+- Offline battle simulation versus calculated rewards
+- Save versioning and migrations
+- What happens if the game closes during a forge or reward operation
+My recommendation for the prototype:
+- Local, versioned save
+- Offline rewards calculated from elapsed time and cleared-stage rate
+- No full offline combat simulation
+- Economy operations applied atomically
+Deliverable: save-data outline and offline-reward rules.
+8. Lock the initial technical architecture
+Only after the game rules are clearer should we decide Godot structure.
+
+We need:
+- Main scenes and overlays
+- Persistent battle scene behavior
+- Autoload responsibilities
+- Static definitions using Godot Resource
+- Runtime hero and equipment state
+- Save repository
+- Combat commands and events
+- UI-to-gameplay boundaries
+- Testing strategy for calculations
+Deliverable: a small architecture diagram and proposed folder structure.
+
+We should avoid designing every class before coding. Only define boundaries and ownership.
+9. Establish art and UI constraints
+Before producing real assets, decide:
+- Target screen resolution and scaling
+- Portrait battle viewport size
+- Sprite perspective and approximate dimensions
+- Animation method: frame-by-frame, cutout, or skeletal
+- Character proportions
+- Environment perspective
+- UI visual language
+- Element, role, rarity, and resource icon conventions
+- Maximum number of units/effects readable simultaneously
+Deliverable: a small art-direction sheet and grayscale wireframes.
+10. Define the first vertical slice
+The first build should test the game—not the entire content plan.
+
+Recommended slice:
+- One battle environment
+- Five squad positions, initially using three distinct heroes plus duplicates/placeholders
+- Three enemy types and one boss
+- Basic attacks
+- Three skills per prototype hero
+- Auto-cast toggle
+- Several waves
+- Victory and defeat
+- One equipment type
+- Simplified forge and reforge
+- Hero leveling
+- Local save
+- Placeholder resources
+- No real payment integration
+- No final gacha economy
+- No elaborate Base decoration
+Before coding, define what proves the slice succeeds:
+- Battle is readable without constant input.
+- Manual skill timing creates some advantage.
+- Hero roles behave distinctly.
+- Progression creates a noticeable improvement.
+- Reforging presents meaningful accept/discard choices.
+- Leaving the battle screen and returning works correctly.
+- Save/load cannot duplicate or lose rewards.
+Recommended decision order from here
