@@ -162,6 +162,7 @@ func _start_wave() -> void:
 		hero.erase("stride_weight")
 		hero.erase("stride_x")
 		hero.erase("hit_flash")
+		hero.erase("facing")
 	_spawn_group()
 
 
@@ -278,6 +279,8 @@ func _tick_unit(unit: Dictionary, opponents: Array[Dictionary], delta: float) ->
 	var target := _closest(unit, opponents)
 	if target.is_empty():
 		return
+	if not is_equal_approx(target.x, unit.x):
+		unit["facing"] = 1.0 if target.x > unit.x else -1.0
 	var distance := absf(target.x - unit.x)
 	var is_enemy: bool = unit.has("kind")
 	if distance > unit.reach:

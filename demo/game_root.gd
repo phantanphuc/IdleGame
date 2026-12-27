@@ -311,20 +311,28 @@ func _draw() -> void:
 			var center := Vector2(screen_x * horizontal_scale, lane_y)
 			var extent := 88.0 if enemy.kind == "b" else 60.0
 			if enemy.hp <= 0.0:
-				_draw_enemy_defeat(enemy, center, extent)
+				_begin_unit_pose(enemy, center, -1.0)
+				_draw_enemy_defeat(enemy, Vector2.ZERO, extent)
+				draw_set_transform(Vector2.ZERO)
 			else:
 				_draw_ground_shadow(center - Vector2(0, 10), extent)
-				_draw_enemy(enemy, center, extent)
+				_begin_unit_pose(enemy, center, -1.0)
+				_draw_enemy(enemy, Vector2.ZERO, extent)
+				draw_set_transform(Vector2.ZERO)
 				_draw_hp(enemy, center - Vector2(0.0, extent + 4.0))
 		if index < battle.heroes.size():
 			var hero := battle.heroes[index]
 			var screen_x: float = hero.get("visual_x", hero.x - battle.camera_offset)
 			var center := Vector2(screen_x * horizontal_scale, lane_y)
 			if hero.hp <= 0.0:
-				_draw_defeat(HERO_DEFEAT, hero, index, 5, center, 62.0)
+				_begin_unit_pose(hero, center, 1.0)
+				_draw_defeat(HERO_DEFEAT, hero, index, 5, Vector2.ZERO, 62.0)
+				draw_set_transform(Vector2.ZERO)
 			else:
 				_draw_ground_shadow(center - Vector2(0, 3), 62.0)
-				_draw_hero(hero, index, center)
+				_begin_unit_pose(hero, center, 1.0 if not battle.advancing else 0.0)
+				_draw_hero(hero, index, Vector2.ZERO)
+				draw_set_transform(Vector2.ZERO)
 				_draw_hp(hero, center - Vector2(0.0, 62.0))
 	for shot in projectiles:
 		var origin: Vector2 = shot.from
@@ -342,6 +350,13 @@ func _draw_ground_shadow(center: Vector2, extent: float) -> void:
 	draw_set_transform(center, 0.0, Vector2(1.0, 0.24))
 	draw_circle(Vector2.ZERO, extent * 0.22, Color(0.19, 0.14, 0.08, 0.22), true, -1.0, true)
 	draw_set_transform(Vector2.ZERO)
+
+
+func _begin_unit_pose(unit: Dictionary, center: Vector2, default_facing: float) -> void:
+	var mirror := 1.0
+	if not is_zero_approx(default_facing):
+		mirror = float(unit.get("facing", default_facing)) * default_facing
+	draw_set_transform(center, 0.0, Vector2(mirror, 1.0))
 
 
 func _draw_hero(hero: Dictionary, row: int, center: Vector2) -> void:
