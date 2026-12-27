@@ -32,7 +32,6 @@ var roster: Dictionary
 var status: Label
 var wallet: Label
 var notice_label: Label
-var wave_clock: ProgressBar
 var auto_toggle: CheckButton
 var retry: Button
 var skill_buttons: Array[Button] = []
@@ -83,14 +82,6 @@ func _build_ui() -> void:
 	wallet.position = Vector2(18, 70)
 	wallet.add_theme_font_size_override("font_size", 12)
 	add_child(wallet)
-	wave_clock = ProgressBar.new()
-	wave_clock.position = Vector2(18, 90)
-	wave_clock.size = Vector2(324, 4)
-	wave_clock.show_percentage = false
-	wave_clock.max_value = 1.0
-	wave_clock.add_theme_stylebox_override("background", _bar_style(Color("#172d26")))
-	wave_clock.add_theme_stylebox_override("fill", _bar_style(Color("#e8bd67")))
-	add_child(wave_clock)
 	notice_label = Label.new()
 	notice_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	notice_label.offset_left = 16
@@ -131,6 +122,7 @@ func _build_ui() -> void:
 		button.add_theme_font_size_override("font_size", 11)
 		button.tooltip_text = battle.heroes[index].skill
 		button.add_theme_color_override("font_color", SKILL_COLORS[index].lightened(0.42))
+		button.add_theme_color_override("font_disabled_color", Color("#c4cdc4"))
 		button.pressed.connect(battle.use_skill.bind(index))
 		card.add_child(button)
 		skill_buttons.append(button)
@@ -203,7 +195,6 @@ func _physics_process(delta: float) -> void:
 	else:
 		projectiles.append_array(battle.projectile_events)
 	battle.projectile_events.clear()
-	wave_clock.value = battle.remaining / BattleSession.WAVE_SECONDS
 	wallet.text = "%d Gold  ·  %d Iron Ore" % [battle.gold, battle.ore]
 	notice_label.text = battle.notice
 	if not battle.outcome.is_empty():
@@ -276,6 +267,11 @@ func _draw() -> void:
 	for index in range(12):
 		var x := fposmod(float(index) * size.x / 11.0 - battle.road_distance * 0.6, size.x + 44.0) - 22.0
 		draw_circle(Vector2(x, 106.0 + 9.0 * (index % 3)), 27.0, Color("#587f50"))
+	var timer_width := maxf(0.0, size.x - 36.0)
+	draw_rect(Rect2(18.0, 89.0, timer_width, 4.0), Color("#172d26"))
+	draw_rect(Rect2(18.0, 89.0, timer_width * battle.remaining / BattleSession.WAVE_SECONDS, 4.0), Color("#e8bd67"))
+	if not battle.notice.is_empty():
+		draw_rect(Rect2(0.0, field_end - 22.0, size.x, 22.0), Color("#263f35"))
 	var ground := 94.0 + field_height * 0.57
 	draw_rect(Rect2(0.0, ground - 34.0, size.x, 91.0), Color("#d9bb82"))
 	var horizontal_scale := size.x / 360.0
