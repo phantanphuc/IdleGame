@@ -174,14 +174,34 @@ Working rule: methods ask something to happen; signals announce that something h
 
 ## 9. Global state
 
-Keep Autoloads limited. Possible candidates are:
+Start with zero Autoloads. Keep one persistent `GameRoot` scene and have it create one `GameSession`. The session owns the player profile, the chosen save repository and progression services. The battle controller owns the live battle session. Screens receive the state and actions they need from the root. If audio later needs a lifetime beyond the root scene, consider an AudioManager Autoload then.
 
-- `GameApp`: application lifecycle and high-level transitions.
-- `SaveRepository`: save/load entry point.
-- `AudioManager`: persistent audio buses and music.
-- `ContentRegistry`: only if centralized definition lookup becomes necessary.
+### First scene tree
 
-Combat, inventory, wallet, forge and quests should not automatically become global singletons. A runtime `GameSession` may eventually own player state and be supplied to the screens that need it.
+```text
+GameRoot (Node)
+├── BattleHost (Node2D)
+│   ├── BattleController
+│   └── BattleView
+└── Interface (CanvasLayer)
+    ├── ScreenHost (Control)
+    └── OverlayHost (Control)
+```
+
+ScreenHost switches between Title, Home/Battle HUD, Dungeon, Team, Forge, Base and Shop. A full view covers or hides the battle presentation while leaving BattleController running. OverlayHost handles dialogs such as quests, offline claims, battle results and confirmations. Battle starts when a profile is ready. The Draw.io file describes the player-facing navigation. This tree describes which Godot nodes stay alive as the player navigates.
+
+### First-pass content Resources
+
+A schema lists the fields each reusable content template needs. These are starter fields, with balance values and detailed status-effect rules deferred.
+
+| Resource | Starter fields |
+| --- | --- |
+| SkillDefinition | Stable ID, activation kind, cooldown, targeting, element, effects by skill level |
+| EnemyDefinition | Stable ID, base stats, attack range and timing, skill references, Gold Coin amount, material drop rates |
+| StageDefinition | Stable ID, five wave definitions with three enemy groups each, wave timer, offline resource rates per minute |
+| EquipmentDefinition | Stable ID, slot, weapon type where applicable, allowed stat rolls and affixes |
+
+Multiple instances can reference one shared definition. Current HP, cooldowns, item rolls and item level live on runtime instances. Saves reference shared definitions by stable ID.
 
 ## 10. Explicitly avoided architecture
 
@@ -218,6 +238,3 @@ The following recommendations are not locked:
 - Typed GDScript as the project language.
 - Fixed-tick combat rules with interpolated presentation versus ordinary frame/timer-driven combat.
 - Constrained formations or lanes versus unrestricted continuous movement.
-- Exact scene hierarchy and transition flow.
-
-The next design task is to map the game's player-facing scenes, stage structure and transitions before deciding the corresponding Godot scene hierarchy.

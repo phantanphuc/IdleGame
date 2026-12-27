@@ -44,6 +44,8 @@ After defeat, the player returns to the repeatable infinite-wave battle with wea
 
 Changing equipment during an active main-stage attempt also counts as a defeat, performs the normal defeat cleanup, and returns the player to the infinite-wave battle.
 
+Changing the active squad restarts the current wave at subwave 1 with the new squad. The wave timer and wave-start combat state reset, and pending loot from the interrupted attempt is discarded. Previously secured rewards remain owned.
+
 ## Infinite-Wave Battle
 
 The infinite-wave battle is the safe fallback state of the Home screen:
@@ -159,8 +161,10 @@ The subtractive DEF formula is suitable for the first prototype, but it must be 
 
 - Each enemy definition has its own Gold Coin drop amount.
 - Each enemy definition has material drop entries and drop rates.
-- Enemy drops become secured when the current subwave is cleared.
-- If the player is defeated before clearing the subwave, drops generated during that incomplete subwave are discarded.
+- Enemy drops remain pending throughout all 3 subwaves of the current wave.
+- Clearing a subwave preserves its generated drops in the pending wave-reward state but does not yet add them to the player's inventory.
+- Clearing the entire wave atomically grants all pending Gold Coins, materials and equipment from that wave.
+- If the player is defeated or otherwise abandons the wave, all of that wave's pending drops are discarded.
 - Offline/idle rewards accumulate for at most **5 hours**.
 
 Idle rewards use the player's current infinite-wave farming profile. That profile is derived from the highest cleared main stage. Offline progress should calculate rewards from this profile rather than simulating every individual battle.

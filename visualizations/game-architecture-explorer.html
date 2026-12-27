@@ -1,0 +1,241 @@
+<div id="idle-architecture-explorer">
+  <style>
+    #idle-architecture-explorer.standalone {
+      color-scheme: light dark;
+      --background: light-dark(#f5f7fb, #151a24);
+      --foreground: light-dark(#172337, #edf2fa);
+      --card: light-dark(#fff, #202837);
+      --card-foreground: var(--foreground);
+      --muted: light-dark(#dce4ef, #303d50);
+      --muted-foreground: light-dark(#47566d, #bdc9da);
+      --border: light-dark(#b9c6d8, #52627a);
+      --primary: light-dark(#2458ae, #97bdff);
+      --primary-foreground: light-dark(#fff, #14213a);
+      --viz-series-1: var(--primary);
+      --viz-series-2: light-dark(#247b63, #78d1b5);
+      --viz-series-3: light-dark(#7452a2, #c6abf1);
+      max-width: 1024px;
+      margin: 24px auto;
+      padding: 16px;
+      font: 15px/1.45 system-ui, sans-serif;
+    }
+    #idle-architecture-explorer.standalone * { box-sizing: border-box; }
+    #idle-architecture-explorer.standalone h2,
+    #idle-architecture-explorer.standalone p { margin: 0; }
+    #idle-architecture-explorer.standalone select,
+    #idle-architecture-explorer.standalone button {
+      font: inherit;
+      max-width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--foreground);
+    }
+    #idle-architecture-explorer.standalone select { display: block; margin-top: 4px; }
+    #idle-architecture-explorer.standalone button.btn-primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+    #idle-architecture-explorer.standalone button:disabled { opacity: .55; }
+    #idle-architecture-explorer { color: var(--foreground); font-family: inherit; }
+    #idle-architecture-explorer .intro { display:flex; gap:12px; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; margin-bottom:14px; }
+    #idle-architecture-explorer .intro-copy { display:grid; gap:4px; max-width:650px; }
+    #idle-architecture-explorer .scenario-label { min-width:240px; }
+    #idle-architecture-explorer .architecture { position:relative; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding:18px; background:color-mix(in srgb,var(--muted) 35%,transparent); border-radius:12px; }
+    #idle-architecture-explorer .layer-label { grid-column:1/-1; color:var(--muted-foreground); font-size:12px; font-weight:500; margin-top:3px; }
+    #idle-architecture-explorer .node { min-height:86px; display:flex; flex-direction:column; justify-content:center; gap:5px; border:1px solid color-mix(in srgb,var(--viz-series-1) 48%,var(--border)); border-radius:10px; padding:10px; background:color-mix(in srgb,var(--viz-series-1) 9%,var(--card)); color:var(--card-foreground); position:relative; transition:transform .16s ease, background .16s ease, border-color .16s ease; }
+    #idle-architecture-explorer .node strong { font-size:13px; font-weight:600; }
+    #idle-architecture-explorer .node span { color:var(--muted-foreground); font-size:11px; line-height:1.35; }
+    #idle-architecture-explorer .node[data-kind="state"] { border-color:color-mix(in srgb,var(--viz-series-2) 52%,var(--border)); background:color-mix(in srgb,var(--viz-series-2) 10%,var(--card)); }
+    #idle-architecture-explorer .node[data-kind="data"] { border-color:color-mix(in srgb,var(--viz-series-3) 52%,var(--border)); background:color-mix(in srgb,var(--viz-series-3) 10%,var(--card)); }
+    #idle-architecture-explorer .node.is-active { border-color:var(--primary); background:color-mix(in srgb,var(--primary) 18%,var(--card)); transform:translateY(-2px); }
+    #idle-architecture-explorer .node.is-dim { opacity:.42; }
+    #idle-architecture-explorer .node .step { display:none; position:absolute; top:6px; right:7px; min-width:22px; height:22px; border-radius:999px; place-items:center; background:var(--primary); color:var(--primary-foreground); font-size:11px; font-weight:600; }
+    #idle-architecture-explorer .node.is-active .step { display:grid; }
+    #idle-architecture-explorer .wide { grid-column:span 2; }
+    #idle-architecture-explorer .detail { margin-top:12px; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(220px,.8fr); gap:12px; }
+    #idle-architecture-explorer .detail-main, #idle-architecture-explorer .ownership { padding:14px; border-radius:10px; background:var(--card); color:var(--card-foreground); border:1px solid var(--border); }
+    #idle-architecture-explorer .detail-main { display:grid; gap:10px; }
+    #idle-architecture-explorer .step-title { font-weight:600; }
+    #idle-architecture-explorer .step-copy { color:var(--muted-foreground); font-size:13px; line-height:1.45; min-height:38px; }
+    #idle-architecture-explorer .controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    #idle-architecture-explorer .counter { color:var(--muted-foreground); font-size:12px; margin-left:auto; }
+    #idle-architecture-explorer .ownership { display:grid; gap:8px; align-content:start; }
+    #idle-architecture-explorer .ownership h3 { font-size:13px; margin:0; }
+    #idle-architecture-explorer .ownership p { font-size:12px; color:var(--muted-foreground); margin:0; line-height:1.4; }
+    #idle-architecture-explorer .legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; color:var(--muted-foreground); font-size:11px; }
+    #idle-architecture-explorer .dot { width:9px; height:9px; border-radius:3px; display:inline-block; margin-right:5px; background:var(--viz-series-1); }
+    #idle-architecture-explorer .dot.state { background:var(--viz-series-2); }
+    #idle-architecture-explorer .dot.data { background:var(--viz-series-3); }
+    @media (max-width:700px) {
+      #idle-architecture-explorer .architecture { grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; }
+      #idle-architecture-explorer .wide { grid-column:span 2; }
+      #idle-architecture-explorer .detail { grid-template-columns:1fr; }
+    }
+    @media (max-width:390px) {
+      #idle-architecture-explorer .architecture { grid-template-columns:1fr; }
+      #idle-architecture-explorer .wide, #idle-architecture-explorer .layer-label { grid-column:1; }
+      #idle-architecture-explorer .counter { width:100%; margin-left:0; }
+    }
+  </style>
+
+  <div class="intro">
+    <div class="intro-copy">
+      <h2>Follow one game action through the architecture</h2>
+      <p class="text-small text-muted">Choose an interaction, then step through which part acts and which part owns the result.</p>
+    </div>
+    <label class="scenario-label form-label">Interaction
+      <select id="iae-scenario" class="form-select">
+        <option value="skill">Player uses an Active Skill</option>
+        <option value="reforge">Player accepts a Reforge</option>
+        <option value="wave">Squad clears a wave</option>
+        <option value="load">Player opens the game</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="architecture" aria-label="Game architecture layers">
+    <div class="layer-label">What the player sees</div>
+    <div class="node wide" id="iae-ui" data-kind="system"><span class="step"></span><strong>Scenes, UI and overlays</strong><span>Main battle scene, Team, Forge, Base, result overlays</span></div>
+    <div class="node" id="iae-router" data-kind="system"><span class="step"></span><strong>Scene coordinator</strong><span>Opens screens without owning gameplay rules</span></div>
+    <div class="node" id="iae-autoload" data-kind="system"><span class="step"></span><strong>Small Autoload layer</strong><span>Session, navigation and save access only</span></div>
+
+    <div class="layer-label">Requests and game rules</div>
+    <div class="node" id="iae-command" data-kind="system"><span class="step"></span><strong>Commands</strong><span>UseSkill, AcceptReforge, ClaimWaveReward</span></div>
+    <div class="node" id="iae-combat" data-kind="system"><span class="step"></span><strong>Combat simulation</strong><span>Targets, range, cooldowns, damage, waves</span></div>
+    <div class="node" id="iae-progression" data-kind="system"><span class="step"></span><strong>Progression and economy</strong><span>Heroes, equipment, forge, wallet transactions</span></div>
+    <div class="node" id="iae-event" data-kind="system"><span class="step"></span><strong>Events</strong><span>SkillResolved, StatsChanged, WaveCleared</span></div>
+
+    <div class="layer-label">State and definitions</div>
+    <div class="node wide" id="iae-state" data-kind="state"><span class="step"></span><strong>Runtime state</strong><span>Owned heroes, equipment instances, squad, wallet, current battle</span></div>
+    <div class="node wide" id="iae-resource" data-kind="data"><span class="step"></span><strong>Godot Resource definitions</strong><span>Immutable hero, skill, equipment, enemy and stage templates</span></div>
+
+    <div class="layer-label">Persistence and verification</div>
+    <div class="node wide" id="iae-save" data-kind="data"><span class="step"></span><strong>SaveRepository</strong><span>Local now; server adapter later; atomic transactions and migrations</span></div>
+    <div class="node wide" id="iae-tests" data-kind="data"><span class="step"></span><strong>Calculation tests</strong><span>Damage, stat order, rewards, reforge bounds and migrations without UI</span></div>
+  </div>
+
+  <div class="legend" aria-hidden="true">
+    <span><i class="dot"></i>behavior</span>
+    <span><i class="dot state"></i>mutable runtime state</span>
+    <span><i class="dot data"></i>definitions, persistence and tests</span>
+  </div>
+
+  <div class="detail">
+    <div class="detail-main" aria-live="polite">
+      <div class="step-title" id="iae-step-title"></div>
+      <div class="step-copy" id="iae-step-copy"></div>
+      <div class="controls">
+        <button class="btn" id="iae-prev" type="button">Previous</button>
+        <button class="btn btn-primary" id="iae-next" type="button">Next</button>
+        <span class="counter tabular-nums" id="iae-counter"></span>
+      </div>
+    </div>
+    <div class="ownership">
+      <h3>Architecture rule</h3>
+      <p id="iae-rule"></p>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const root = document.getElementById('idle-architecture-explorer');
+      if (window.location.protocol === 'file:') root.classList.add('standalone');
+      const flows = {
+        skill: [
+          ['iae-ui','Player taps a hero’s Active Skill','The UI reads input and displays readiness, but it does not decide damage or targets.','UI presents state and sends intent; it does not own combat rules.'],
+          ['iae-command','UI creates UseActiveSkill(hero_id)','A typed command describes the requested action without directly changing nodes or stats.','Commands cross the UI-to-gameplay boundary.'],
+          ['iae-combat','Combat validates and resolves the skill','The simulation checks cooldown, target, range and effect definitions, then updates combat state.','Combat rules run independently from animation and UI.'],
+          ['iae-resource','Skill definition supplies immutable data','Element, targeting, coefficients and cooldown come from a Godot Resource shared by every instance.','Definitions describe; they never store current cooldown or ownership.'],
+          ['iae-state','Runtime battle state changes','Cooldown, HP, buffs and targets change on the active hero and combatants.','Mutable values belong to runtime state, not shared Resources.'],
+          ['iae-event','Combat emits SkillResolved','Presentation observes the result and chooses animation, VFX, sound and refreshed labels.','Events announce completed facts; they are not global commands.'],
+          ['iae-ui','UI and sprites present the result','The battle scene animates the already-resolved outcome.','Presentation may lag behind simulation without changing the result.']
+        ],
+        reforge: [
+          ['iae-ui','Player presses Accept','The Forge UI shows the candidate and sends the player’s decision.','The button does not edit equipment fields itself.'],
+          ['iae-command','AcceptReforge(item_id, candidate_id)','The command identifies one pending candidate and prevents accepting a stale or different roll.','Use stable IDs at system boundaries.'],
+          ['iae-progression','Progression validates one atomic transaction','It confirms ownership, cost already paid, bounds and candidate validity before applying +1 item level.','Economy and item rules belong together in a transaction service.'],
+          ['iae-state','Equipment instance is updated','Cumulative modifiers, item level and pending-candidate state change; calculated hero stats can be rebuilt.','Save mutable instance data, not final calculated stats.'],
+          ['iae-save','SaveRepository commits before animation','The complete accepted result is written atomically. Closing during animation cannot undo or duplicate it.','Commit gameplay truth before presentation.'],
+          ['iae-event','StatsChanged and ReforgeAccepted','Interested UI refreshes comparisons, wallet values and hero stats.','Emit narrow domain events after successful state changes.'],
+          ['iae-ui','Forge animation reveals the saved result','The animation celebrates an outcome that already exists.','Animations never decide transaction success.']
+        ],
+        wave: [
+          ['iae-combat','Third subwave ends','Combat confirms that the final enemy is defeated and the wave timer has not expired.','Combat decides victory; UI only displays it.'],
+          ['iae-command','ClaimWaveReward is created internally','The application requests one grant for the unique wave-attempt ID.','Unique IDs make retrying safe.'],
+          ['iae-progression','Economy builds the wave-clear transaction','All pending Gold, materials and items are granted together; pending rewards are cleared.','All-or-nothing transactions prevent partial rewards.'],
+          ['iae-state','Profile and battle checkpoint advance','Wallet, inventory, wave index and revived hero state change together.','One owner updates related runtime state.'],
+          ['iae-save','Checkpoint is persisted atomically','The wave-attempt ID is marked rewarded before any result animation.','A replayed request returns the existing result instead of granting twice.'],
+          ['iae-event','WaveCleared announces the committed result','UI, quests and audio receive the completed outcome.','Events react to truth; they do not create it.'],
+          ['iae-ui','Results appear and squad advances','The player sees rewards, heroes revive and the next wave begins.','Presentation follows the saved checkpoint.']
+        ],
+        load: [
+          ['iae-autoload','GameSession starts','A small Autoload selects the configured SaveRepository and coordinates startup.','Autoloads provide cross-scene access, not every game system.'],
+          ['iae-save','SaveRepository loads the profile','Local storage is used now; a future server adapter can implement the same interface.','Gameplay code depends on the interface, not file or network details.'],
+          ['iae-save','Schema migrations run sequentially','v1→v2→v3 migrations work on a backup and validate before replacing the original.','Never silently wipe an incompatible save.'],
+          ['iae-state','Runtime instances are reconstructed','Heroes, equipment, squads, wallet and the subwave checkpoint become mutable runtime objects.','The save stores state; Resources supply definitions.'],
+          ['iae-resource','Definition IDs resolve to Resources','Hero, skill, equipment and stage templates are loaded without copying static data into the save.','Stable IDs connect saved instances to immutable definitions.'],
+          ['iae-router','Scene coordinator opens Home/Battle','Navigation creates the presentation around the reconstructed session.','Scenes do not own the player profile.'],
+          ['iae-ui','UI binds to runtime state','The player sees the squad, resources, current wave and pending offline reward.','UI reads state through view models/controllers and issues commands back.']
+        ]
+      };
+
+      const select = root.querySelector('#iae-scenario');
+      const title = root.querySelector('#iae-step-title');
+      const copy = root.querySelector('#iae-step-copy');
+      const rule = root.querySelector('#iae-rule');
+      const counter = root.querySelector('#iae-counter');
+      const prev = root.querySelector('#iae-prev');
+      const next = root.querySelector('#iae-next');
+      let scenario = 'skill';
+      let index = 0;
+
+      try {
+        const saved = window.openai && window.openai.widgetState && window.openai.widgetState.privateContent;
+        if (saved && flows[saved.scenario]) scenario = saved.scenario;
+        if (saved && Number.isInteger(saved.index)) index = Math.max(0, Math.min(saved.index, flows[scenario].length - 1));
+      } catch (_) {}
+      select.value = scenario;
+
+      function persist() {
+        if (!window.openai || !window.openai.setWidgetState) return;
+        window.openai.setWidgetState({
+          modelContent: { selectedInteraction: scenario, step: index + 1 },
+          privateContent: { scenario, index }
+        }).catch(() => {});
+      }
+
+      function render(saveState=true) {
+        const steps = flows[scenario];
+        const current = steps[index];
+        root.querySelectorAll('.node').forEach(node => {
+          node.classList.toggle('is-active', node.id === current[0]);
+          node.classList.toggle('is-dim', node.id !== current[0]);
+          const badge = node.querySelector('.step');
+          if (badge) badge.textContent = String(index + 1);
+        });
+        title.textContent = current[1];
+        copy.textContent = current[2];
+        rule.textContent = current[3];
+        counter.textContent = `Step ${index + 1} of ${steps.length}`;
+        prev.disabled = index === 0;
+        next.textContent = index === steps.length - 1 ? 'Replay' : 'Next';
+        if (saveState) persist();
+      }
+
+      select.addEventListener('change', () => { scenario = select.value; index = 0; render(); });
+      prev.addEventListener('click', () => { if (index > 0) index -= 1; render(); });
+      next.addEventListener('click', () => { index = index === flows[scenario].length - 1 ? 0 : index + 1; render(); });
+      window.addEventListener('openai:set_globals', event => {
+        const saved = event.detail && event.detail.globals && event.detail.globals.widgetState && event.detail.globals.widgetState.privateContent;
+        if (!saved || !flows[saved.scenario]) return;
+        scenario = saved.scenario;
+        index = Math.max(0, Math.min(Number(saved.index) || 0, flows[scenario].length - 1));
+        select.value = scenario;
+        render(false);
+      });
+      render(false);
+    })();
+  </script>
+</div>

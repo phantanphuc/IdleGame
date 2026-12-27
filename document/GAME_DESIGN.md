@@ -62,7 +62,7 @@ Recurring quests provide Diamonds, which may be spent on substat optimization. A
 - Other potential weapons: sniper rifle, shotgun, rocket launcher, oversized hammer.
 - Keep visual weapon identity separate from equipment stat bonuses so a scientist does not lose her signature attack when changing gear.
 - Proposed combat flow: either stationary wave defense or automatically advancing through enemy groups (closer to Blue Archive). Start with a stationary arena for the prototype; final progression remains undecided.
-- Battle continues while the player opens other screens. Changing equipment during active combat counts as a defeat, then uses the normal defeat-and-restart flow so combat cannot continue under stale item statistics. The interrupted wave grants no completion rewards. Reward duplication, temporary effects, cooldowns and spawned combat objects must be cleared through the same atomic defeat cleanup. The precise behavior for squad changes still needs a decision.
+- Battle continues while the player opens other screens. Changing equipment during active combat counts as a defeat, then uses the normal defeat-and-restart flow so combat cannot continue under stale item statistics. The interrupted wave grants no completion rewards. Reward duplication, temporary effects, cooldowns and spawned combat objects must be cleared through the same atomic defeat cleanup. Changing the active squad restarts the current wave with the new squad and discards that attempt’s pending loot.
 - Boss waves, defeat handling, target priorities, skill cooldowns, auto-cast rules and healing rules need design and tuning.
 
 ## 5. Visual comedy and animation
@@ -87,27 +87,31 @@ Use sprite sheets for idle (2–4 frames), walk (4–6), attack (2–4), cast (3
 
 ATK determines base damage; DEF mitigates damage; SPD determines attack frequency (proposed interpretation). Add HP for survival. Exact damage formula, stat growth and caps are undecided. Critical rate, critical damage, cooldown reduction, penetration and status bonuses are future options, not MVP requirements.
 
-Individual equipment is proposed. Start with a small number of slots; candidate full set: weapon (ATK), armor (HP/DEF), accessory (SPD), module (specialization). Five units with four slots create 20 pieces to improve. Equipment instances should have unique IDs and be assignable without duplication; equipment should be reusable across compatible characters. Set bonuses and character-exclusive gear are not decided.
+Each hero initially has two equipment slots: Weapon and Armour. More slots may be added later. Every hero has a fixed weapon type and can equip only matching weapons; armour is unrestricted for now. Equipment instances have unique IDs, remain assigned when heroes move between squads, and cannot be duplicated across heroes. Set bonuses and character-exclusive gear are not decided.
 
 ## 7. Economy and forge
 
 | Resource | Source | Intended sink |
 |---|---|---|
-| Gold Coins | Combat, offline farming | Forging, reforging and other ordinary progression costs |
-| Ores | Enemy drops and stage rewards | Weapon forging, tier-related recipes and merging; exact ore rules deferred |
-| Diamonds | Recurring quests, IAP | Premium purchases and other premium systems; exact sinks deferred |
+| Gold Coins | Combat, offline farming | Shared base fee for ordinary progression: hero levels, skill levels, forging, reforging and related upgrades |
+| Experience Scrolls | Enemy drops | Hero experience and hero levels; using them also costs Gold Coins |
+| Skill Scrolls | Enemy or activity drops; exact distribution deferred | Skill levels; using them also costs Gold Coins |
+| Ores, Gemstones and Enchanting Materials | Enemy drops, stages and activities | Forge and reforge recipes in addition to Gold Coins |
+| Diamonds | Recurring quests and IAP | Hero gacha and selected premium purchases |
 | Forge EXP | Forge operations | Global mastery progression |
 
-The resource model uses three primary resource families: Gold Coins, Diamonds and ores. Ores may include Gold Ore, Silver Ore and later fantasy metals. UI and documentation must consistently distinguish the Gold Coin currency from Gold Ore.
+Gold Coins are the common fee shared by ordinary progression systems, while each system also requires its specialized resource. Gacha is the main exception: hero pulls use Diamonds rather than Gold Coins. Ores may include Gold Ore, Silver Ore and later fantasy metals. UI and documentation must consistently distinguish Gold Coins from Gold Ore.
+
+Hero duplicates are converted into hero-specific duplicate progression credit. Advancing a duplicate rank raises that hero's maximum level by 10 and all three maximum skill levels by 1. Exact copy requirements for later ranks and excess-duplicate conversion remain undecided.
 
 ### Crafting
-Craft equipment using gold plus enemy-dropped materials. Do not rely on equipment rarity as the primary progression mechanic. The previous unrestricted equipment shop and rarity ladder are superseded proposals. Whether gold-only basic crafting exists is undecided.
+Craft equipment using Gold Coins plus appropriate Ores, Gemstones or Enchanting Materials. Do not rely on equipment rarity as the primary progression mechanic. The previous unrestricted equipment shop and rarity ladder are superseded proposals.
 
 ### Refinement
-Increase an item's level (+1, +2, +3...). Gold is the proposed main cost. Refinement should provide a recurring gold sink independent of material availability. Equipment stays useful over time rather than being discarded at every stage. Increasing costs and/or success-rate changes are possible. Recommended initial implementation: guaranteed refinement, configurable costs and stat gains. Random failures, pity, caps and automatic refinement are later design decisions. If failures are introduced, prefer no destruction or downgrade.
+Increase an item's level (+1, +2, +3...) through accepted reforges. Reforging costs Gold Coins plus appropriate Ores, Gemstones or Enchanting Materials. Equipment stays useful over time rather than being discarded at every stage. Costs increase with item level and tier. The candidate may be declined, but its resources remain spent.
 
 ### Enchantment
-Reroll substats separately from refinement, potentially using Diamonds. Attribute quality can have rarity tiers even if gear itself does not. Consider keeping the old roll if the new roll is worse, optional stat locking and a gold-based alternative. These are proposals, not approved rules. Avoid requiring premium spending for ordinary progression.
+Reforge candidates redistribute item growth and may be accepted or declined. Ordinary item optimization must not require Diamonds. Future effect enchantment may use specialized Enchanting Materials, but equipment effects beyond numerical stats are deferred.
 
 ### Global forge mastery
 Cumulative operations improve forge mastery, including unsuccessful attempts if those exist. Example concept: after 100 operations unlock improved attributes; after 1,000 unlock legendary attributes. Actual thresholds, operation weights, rarity probabilities and caps are undecided. Ensure cheap low-tier operations cannot trivialize mastery. Do not hardcode earlier illustrative tables or exponential growth rates as final balance.
@@ -115,6 +119,9 @@ Cumulative operations improve forge mastery, including unsuccessful attempts if 
 ### Economy balancing
 - Gold income and refinement costs must scale with stage progression.
 - Material shortages must not block all meaningful gold spending.
+- Scarcity should create prioritization: the player chooses which hero, skill or item to improve first.
+- A functional item should be affordable; chasing an ideal reforge distribution should be deliberately expensive.
+- Bad random candidates must consume resources without creating a permanent progression dead end; Reset and later Merge provide recovery paths.
 - Track gold/hour, spend/hour, time to next upgrade, power gain/hour, forge EXP/hour and stage clear rates.
 - Provide a reliable progression path even during bad enchantment luck.
 - Keep formulas and probabilities configurable; simulate progression before choosing final values.
@@ -122,22 +129,40 @@ Cumulative operations improve forge mastery, including unsuccessful attempts if 
 
 ## 8. Idle progression and monetization
 
-Offline progression is intended but exact rules are undecided. Prefer a deterministic or seeded aggregate reward calculation based on elapsed time and a sustainable cleared stage, rather than simulating every offline battle. Define an offline cap and prevent duplicate claims; consider clock manipulation later.
+Offline rewards use the current infinite-wave farming profile derived from the highest cleared main stage. Rewards accumulate for at most **5 hours**. Use deterministic or aggregate reward calculation rather than simulating every offline battle. Claims must be atomic to prevent duplication; clock manipulation handling can be added later.
 
-Recurring quests should track ordinary gameplay counters (enemy defeats, bosses, idle reward claims). Daily/weekly cadence and rewards are provisional. Diamonds must be obtainable without purchases. IAP packs, monthly pass and skins are possible later. Character acquisition/gacha is undecided. No real payments in the prototype. Before commercial release, review platform purchase, randomized reward disclosure and validation requirements; do not trust client-side premium balances for real-money transactions.
+Each main stage defines an aggregate resource-per-minute profile. Active play generates actual enemy drops during combat, but ownership is committed only when the complete wave is cleared. Offline time uses the resource-per-minute profile and never simulates individual kills. These reward paths must not both pay for the same elapsed interval.
 
-## 9. Recommended technical architecture
+Recurring quests should track ordinary gameplay counters (enemy defeats, bosses, idle reward claims). Daily/weekly cadence and rewards are provisional. Diamonds must be obtainable without purchases and are used for hero gacha. Duplicate pulls advance hero-specific duplicate progression. IAP packs, monthly pass and skins are possible later. No real payments in the prototype. Before commercial release, review platform purchase, randomized reward disclosure and validation requirements; do not trust client-side premium balances for real-money transactions.
 
-- Unity 6 LTS / Universal 2D (recommendation; verify installed editor version and target platform before setup).
-- C#; ScriptableObjects for immutable configuration, plain C# runtime state and calculation services.
-- SpriteRenderer, Animator, Physics2D where needed, Tilemaps for reusable arenas, pooled particles/projectiles/loot, uGUI for simple HUD.
-- Separate simulation from rendering and UI. Avoid putting economy rules in MonoBehaviour visual scripts.
+## 9. Progression-system unlock order
+
+Systems unlock after stage clears and receive a short guided walkthrough. Exact stage numbers depend on final stage duration; use this conceptual order:
+
+1. **Battle and Active Skills** — teach automatic combat and the player's main combat decision.
+2. **Hero leveling** — unlock after the player receives initial Experience Scrolls and Gold Coins.
+3. **Team management and Gacha** — teach the five-hero squad, presets, recruitment and duplicate progression.
+4. **Equipment and equipping** — provide starter items before asking the player to craft or optimize them.
+5. **Forge** — unlock once the player understands equipment and has earned basic crafting materials.
+6. **Reforge** — unlock after the player owns an item worth developing and can understand accept-versus-decline decisions.
+7. **Dungeon** — introduce targeted resource farming after the player recognizes which resources are scarce.
+8. **Base and Blessings** — introduce the larger meta-progression hub after the core battle and equipment loop is familiar.
+9. **Merge and Reset** — unlock only when the player approaches a max-level item or has enough eligible equipment for these actions to be meaningful.
+
+Do not expose every locked menu immediately. A newly unlocked feature should answer a problem the player has already encountered and should provide enough introductory resources to perform its tutorial action without additional grinding.
+
+## 10. Recommended technical architecture
+
+- Godot 4 for the 2D mobile prototype.
+- Proposed typed GDScript with shared Godot Resources for definitions and separate runtime state.
+- Use Godot 2D nodes for battle presentation and Control nodes for the HUD.
+- Separate simulation from rendering and UI. Avoid putting economy rules in UI or presentation scripts.
 - Suggested domains: Combat (targeting, damage, skills, status effects), Presentation (sprites/VFX), Progression (stats/equipment/forge), Economy (wallet/loot), Persistence (versioned save data), UI.
-- Use stable IDs, explicit runtime state, configurable values, seeded randomness for tests and atomic wallet operations. Never mutate shared ScriptableObject definitions at runtime.
+- Use stable IDs, explicit runtime state, configurable values, seeded randomness for tests and atomic wallet operations. Never mutate shared Resource definitions at runtime.
 - Local JSON saves initially; no server, multiplayer, real IAP or complex backend in MVP.
 - Prefer a fresh project. Reuse Afterlight code only if clearly beneficial and isolated; do not import its world systems or modify its repository.
 
-## 10. Implementation roadmap
+## 11. Implementation roadmap
 
 ### Phase 1 — Combat toy (first task)
 - [ ] Create a single 2D arena using placeholders.
@@ -173,8 +198,8 @@ Acceptance: enter Play Mode and watch the squad repeatedly fight without interve
 
 Do not implement exploration, territorial conquest, base building, complex quests, multiplayer, live services or gacha by default. The project is intended to be smaller than Afterlight.
 
-Open decisions: title and setting; pixel art vs high-resolution cartoon sprites; exact squad size; final engine/template and orientation; combat stage flow; unit acquisition; equipment slot count; refinement cap and failure rules; forge mastery thresholds; enchantment costs and probabilities; offline limits; quest cadence and monetization details.
+Open decisions: title; pixel art vs high-resolution cartoon sprites; exact tier limits; refinement calibration; forge mastery thresholds; enchantment costs and probabilities; quest cadence; monetization details; and the promoted item's exact level behavior.
 
 ## 12. Instructions for Codex
 
-Treat agreed direction as requirements and proposals as hypotheses. Inspect the repository/editor setup first; do not assume a Unity project already exists. Start with Phase 1 only. If no project exists, explain the minimal Unity setup needed. Use simple, modular code and placeholder art. Do not add packages, unrelated systems, paid services or elaborate architecture without a concrete need. Keep a short decision log and implementation progress in the repository. Report what changed, how to run the prototype, tests actually executed, and any unverified behavior or blockers. Ask before making major unresolved design decisions. Do not claim the game is implemented based on this document alone.
+Treat agreed direction as requirements and proposals as hypotheses. Inspect the repository/editor setup first; do not assume a Godot project already exists. Start with Phase 1 only. If no project exists, explain the minimal Godot setup needed. Use simple, modular code and placeholder art. Do not add packages, unrelated systems, paid services or elaborate architecture without a concrete need. Keep a short decision log and implementation progress in the repository. Report what changed, how to run the prototype, tests actually executed, and any unverified behavior or blockers. Ask before making major unresolved design decisions. Do not claim the game is implemented based on this document alone.

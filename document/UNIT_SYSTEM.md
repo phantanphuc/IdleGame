@@ -23,6 +23,8 @@ The system should give every hero a clear combat identity without requiring exce
 - Pulling a duplicate of an owned hero increases that hero's:
   - maximum unit level;
   - maximum skill level.
+- A hero does not have one mandatory fixed element. Element is defined by the hero's individual attacks and skills.
+- Every hero has a fixed weapon type and may equip only weapons matching that type.
 
 ## Combat Roles
 
@@ -35,6 +37,26 @@ The initial role structure is:
 - Healer
 
 Hybrid heroes may be introduced later, but each hero should still have one clearly communicated primary role.
+
+### Relationship Between Roles and Stats
+
+A role communicates the hero's expected behavior; it does not automatically add a hidden role bonus. Each hero's own base stats, growth rates, range, targeting, and skills create that role in practice.
+
+Use the following relative profiles when designing heroes. These are guidelines rather than mandatory templates:
+
+| Primary role | Max HP | ATK | DEF | SPEED | Design intention |
+| --- | --- | --- | --- | --- | --- |
+| Tank | Very high | Low | Very high | Low to medium | Holds the front line through health, defense, and protective skills. |
+| Melee damage | Medium to high | High | Medium | Medium to high | Fights near the front and trades some safety for damage. |
+| Ranged damage | Low | Very high | Low | Medium | Deals strong damage from a safer distance but is vulnerable when reached. |
+| Support | Low to medium | Low to medium | Low to medium | Medium to high | Gains most of its value from buffs, debuffs, control, and skill triggers. |
+| Healer | Low to medium | Low | Low to medium | Medium | Gains most of its value from healing skills rather than basic attacks. |
+
+SPEED should not be the defining high stat of every non-tank role. A hero should receive high SPEED only when faster basic attacks and increased dodge support that hero's intended kit.
+
+Role profiles should use a shared power budget. Within the same rarity and level-cap category, exceptional Max HP, ATK, DEF, or SPEED should require giving up strength elsewhere. Skills, attack range, and targeting also consume part of the hero's overall power budget.
+
+Two heroes with the same role may still have different profiles. One tank might use extremely high DEF and low SPEED, while another uses moderate DEF, higher SPEED, and defensive skills.
 
 ## Battlefield and Automatic Formation
 
@@ -91,7 +113,16 @@ A persistent effect that does not require casting. It may affect the hero, selec
 
 Examples include increased ATK, defensive protection, elemental bonuses, cooldown support, healing bonuses, and conditional squad buffs.
 
-Passive buffs need stacking rules. Each effect should eventually declare whether multiple copies stack, use the strongest value, or belong to a non-stacking category.
+All passive effects are stackable for the initial design.
+
+Percentage bonuses affecting the same stat are added together before being applied rather than multiplied sequentially:
+
+```text
+total_passive_bonus = passive_a + passive_b + passive_c
+stat_after_passives = stat_before_passives * (1 + total_passive_bonus)
+```
+
+This allows every passive to contribute without exponential multiplicative growth. Conditional passives contribute only while their conditions are satisfied. Caps or non-stacking categories may be introduced later if particular combinations become unhealthy.
 
 ## Hero Progression
 
@@ -111,6 +142,15 @@ Every hero has:
 - a maximum level determined by duplicate progression;
 - base values for their normal combat stats;
 - a growth value for each stat.
+
+The initial progression-stat list is:
+
+- **Max HP** — determines how much damage the hero can take before being defeated and provides the reference value for percentage-based healing and health thresholds.
+- **ATK** — contributes to basic attacks and skills that use ATK scaling.
+- **DEF** — reduces incoming damage according to the battle damage formula.
+- **SPEED** — provides small improvements to basic-attack frequency and dodge, with diminishing returns or caps to prevent dominance.
+
+Current HP is runtime battle state and is clamped between zero and the hero's calculated Max HP. It is not a permanent progression stat.
 
 The base value represents the hero's stat at level 1. The growth value determines how much that stat increases for every additional hero level.
 
@@ -135,6 +175,24 @@ This calculation produces the hero's level-derived stat before equipment, passiv
 Base stats and growth values should both express hero identity. For example, a tank may start with high DEF and gain DEF quickly, while a ranged damage hero may have lower starting durability and stronger ATK growth.
 
 The exact stat list, growth values, rounding rules, and whether growth remains linear at very high levels will be decided during combat-stat design. The initial implementation should prefer linear growth because it is easy to understand, preview, and balance.
+
+## Hero Level Cap
+
+- A newly recruited hero has an initial maximum level of **100**.
+- Each duplicate progression rank raises that hero's maximum level by **10**.
+- Each duplicate progression rank raises the maximum level of all three hero skills by **1**.
+- A duplicate raises the cap but does not automatically grant the new levels or stats.
+- The final number of duplicate ranks and absolute maximum level remain balance decisions.
+
+## Level-Up Resources
+
+Heroes gain levels by consuming **Experience Scrolls** dropped by enemies. Leveling also pays a Gold Coin fee.
+
+Experience Scrolls grant an amount of hero experience rather than directly granting a complete level. This permits multiple scroll values later, such as small, medium, and large scrolls, without changing the leveling model.
+
+Battles do not grant hero experience directly. Enemies drop Experience Scrolls, and consuming those scrolls is the only way to add hero experience. This keeps progression predictable and prevents complications when changing squads.
+
+Skills are upgraded with a separate provisional resource called **Skill Scrolls** plus a Gold Coin fee. The final name, drop sources, and cost curve can be decided during economy design. Skill Scrolls increase current skill levels but cannot exceed the cap unlocked by duplicate progression.
 
 Pulling a duplicate should increase potential rather than instantly granting all of that potential. The player still spends ordinary progression resources to reach the newly unlocked caps. This preserves the value of both duplicates and normal play.
 
@@ -164,10 +222,12 @@ The system should define a useful reward for duplicates received after a hero re
 
 Static hero definitions should contain:
 
-- hero identity, presentation, role, element, and weapon type;
+- hero identity, presentation, primary role, and weapon type;
 - level-1 base stats and per-level growth values;
 - references to the three skill definitions;
 - level-cap and skill-cap values for each duplicate rank.
+- the hero's primary role and preferred combat zone;
+- basic-attack range, cooldown, and targeting rule.
 
 Player-owned hero state should contain:
 
@@ -176,17 +236,16 @@ Player-owned hero state should contain:
 - current level of each skill;
 - duplicate rank and any saved duplicate credit;
 - equipped items and squad assignment.
+- accumulated hero experience.
 
-Skill definitions should describe targeting, trigger or cooldown, effect values by level, and combat tags. Combat code should execute these definitions; UI should only display them and issue player commands.
+Skill definitions should describe element, targeting, trigger or cooldown, effect values by level, and combat tags. Different skills belonging to the same hero may use different elements. Combat code should execute these definitions; UI should only display them and issue player commands.
 
 ## Questions to Resolve Later
 
 - Does each duplicate immediately advance a rank, or do later ranks require multiple copies?
-- Which resources pay for hero levels and skill levels?
 - Does duplicate rank unlock anything besides higher caps?
 - What happens to duplicate pulls after maximum duplicate rank?
-- Are heroes assigned fixed weapon types and elements?
-- Can passive squad buffs stack when multiple heroes provide similar effects?
+- What is the final name and source distribution for Skill Scrolls?
 - Do benched heroes provide any account-wide or base-related benefits?
 
 ## First Prototype Scope
@@ -196,8 +255,8 @@ For the first playable version:
 - use a small roster;
 - give each hero exactly one Active, one Automatic, and one Passive skill;
 - use a single duplicate rank for testing;
-- make that rank raise both the hero-level cap and all three skill-level caps;
-- use placeholder resources for hero and skill upgrades;
+- make that rank raise the hero-level cap by 10 and all three skill-level caps by 1;
+- use Experience Scrolls for hero levels and provisional Skill Scrolls for skill upgrades;
 - postpone final gacha probabilities, pity, monetization, and excess-duplicate conversion.
 
 This is enough to validate whether the three-skill structure creates distinct heroes before introducing the full collection economy.
