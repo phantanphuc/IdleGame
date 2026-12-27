@@ -47,6 +47,7 @@ var advancing := false
 var road_distance := 0.0
 var camera_offset := 0.0
 var advance_origins: Array[float] = []
+var wave_attempt := 0
 var notice := ""
 
 
@@ -137,6 +138,9 @@ func restart_stage() -> void:
 
 
 func _start_wave() -> void:
+	wave_attempt += 1
+	projectile_events.clear()
+	skill_events.clear()
 	outcome = ""
 	transition = 0.0
 	advancing = false
@@ -154,6 +158,10 @@ func _start_wave() -> void:
 		hero.flash = 0.0
 		hero.erase("fall_time")
 		hero.erase("visual_x")
+		hero.erase("stride")
+		hero.erase("stride_weight")
+		hero.erase("stride_x")
+		hero.erase("hit_flash")
 	_spawn_group()
 
 
@@ -183,13 +191,14 @@ func advance(delta: float) -> void:
 		transition = maxf(0.0, transition - delta)
 		if advancing:
 			var progress := clampf(1.0 - transition / ADVANCE_SECONDS, 0.0, 1.0)
-			var follow := smoothstep(0.0, 1.0, progress) * CAMERA_TRAVEL
+			var travel := smoothstep(0.0, 1.0, progress)
+			var follow := travel * CAMERA_TRAVEL
 			road_distance += follow - camera_offset
 			camera_offset = follow
 			for index in range(heroes.size()):
 				var hero := heroes[index]
 				if hero.hp > 0.0:
-					hero.x = lerpf(advance_origins[index], POSITIONS[index] + CAMERA_TRAVEL, progress)
+					hero.x = lerpf(advance_origins[index], POSITIONS[index] + CAMERA_TRAVEL, travel)
 		if transition == 0.0:
 			if advancing:
 				for index in range(heroes.size()):
@@ -243,7 +252,7 @@ func _cast_skill(index: int) -> bool:
 		var scale: float = [1.8, 1.4, 1.3, 2.0][index]
 		var impact_x: float = target.x
 		impacts.append(Vector2(target.x, (target.row - 2) * 18.0 - 22.0))
-		_hit(hero, target, scale, true)
+		_hit(hero, target, scale)
 		if index == 1 or index == 2:
 			var remaining_targets := 1 if index == 1 else 2
 			for enemy in enemies:
@@ -313,7 +322,10 @@ func _hit(attacker: Dictionary, target: Dictionary, multiplier: float, show_proj
 			"from": Vector2(attacker.x, (attacker.row - 2) * 18.0 - 28.0),
 			"to": Vector2(target.x, (target.row - 2) * 18.0 - 28.0),
 			"sprite": attacker.projectile, "age": 0.0,
+			"target": target,
 		})
+	elif show_projectile:
+		target["hit_flash"] = 0.14
 	var damage := maxf(1.0, attacker.atk * multiplier - target.defense)
 	target.hp = maxf(0.0, target.hp - damage)
 

@@ -40,6 +40,9 @@ var animation_time := 0.0
 var projectiles: Array[Dictionary] = []
 var skill_effects: Array[Dictionary] = []
 var skill_splash: Dictionary = {}
+var shown_wave_attempt := 0
+var skill_hint := ""
+var skill_hint_time := 0.0
 
 
 func _ready() -> void:
@@ -123,7 +126,7 @@ func _build_ui() -> void:
 		button.tooltip_text = battle.heroes[index].skill
 		button.add_theme_color_override("font_color", SKILL_COLORS[index].lightened(0.42))
 		button.add_theme_color_override("font_disabled_color", Color("#c4cdc4"))
-		button.pressed.connect(battle.use_skill.bind(index))
+		button.pressed.connect(_request_skill.bind(index))
 		card.add_child(button)
 		skill_buttons.append(button)
 		var hp := ProgressBar.new()
@@ -174,10 +177,6 @@ func _show_preview(section: String) -> void:
 
 
 func _restart() -> void:
-	projectiles.clear()
-	skill_effects.clear()
-	skill_splash.clear()
-	battle.skill_events.clear()
 	if battle.farming:
 		battle.continue_main_stage()
 	else:
@@ -185,10 +184,22 @@ func _restart() -> void:
 	battle.auto_cast = auto_toggle.button_pressed
 
 
+func _request_skill(index: int) -> void:
+	if battle.use_skill(index):
+		skill_hint_time = 0.0
+		return
+	skill_hint = "No injured ally to heal" if index == 4 else "No enemy in skill range"
+	skill_hint_time = 1.6
+
+
 func _physics_process(delta: float) -> void:
 	battle.advance(delta)
+	_sync_wave_attempt()
+	skill_hint_time = maxf(0.0, skill_hint_time - delta)
 	for shot in projectiles:
 		shot.age += delta
+		if shot.age >= FLIGHT_SECONDS:
+			shot.target["hit_flash"] = 0.14
 	projectiles = projectiles.filter(func(shot: Dictionary) -> bool: return shot.age < FLIGHT_SECONDS)
 	if battle.transition > 0.0 and battle.outcome == "Defeat":
 		projectiles.clear()
@@ -196,7 +207,7 @@ func _physics_process(delta: float) -> void:
 		projectiles.append_array(battle.projectile_events)
 	battle.projectile_events.clear()
 	wallet.text = "%d Gold  ·  %d Iron Ore" % [battle.gold, battle.ore]
-	notice_label.text = battle.notice
+	notice_label.text = skill_hint if skill_hint_time > 0.0 else battle.notice
 	if not battle.outcome.is_empty():
 		status.text = battle.outcome
 	elif battle.advancing:
@@ -219,26 +230,43 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	animation_time += delta
+	_sync_wave_attempt()
 	_update_skill_effects(delta)
 	for hero in battle.heroes:
 		var running: bool = battle.camera_offset > 0.0 or hero.get("moving", false)
-		_update_stride(hero, hero.x - battle.camera_offset, 16.0, running, delta)
+		var screen_x: float = hero.x - battle.camera_offset
+		_update_stride(hero, screen_x, screen_x + battle.road_distance, 16.0, running, delta)
 	for enemy in battle.enemies:
 		var stride_length := 23.0 if enemy.kind == "b" else 17.0
-		_update_stride(enemy, enemy.x, stride_length, enemy.get("moving", false), delta)
+		_update_stride(enemy, enemy.x, enemy.x, stride_length, enemy.get("moving", false), delta)
 	queue_redraw()
 
 
-func _update_stride(unit: Dictionary, target_x: float, stride_length: float, moving: bool, delta: float) -> void:
-	var previous_x: float = unit.get("visual_x", target_x)
+func _sync_wave_attempt() -> void:
+	if shown_wave_attempt == battle.wave_attempt:
+		return
+	shown_wave_attempt = battle.wave_attempt
+	skill_hint_time = 0.0
+	projectiles.clear()
+	skill_effects.clear()
+	skill_splash.clear()
+
+
+func _update_stride(unit: Dictionary, target_x: float, stride_x: float, stride_length: float,
+		moving: bool, delta: float) -> void:
+	var previous_x: float = unit.get("stride_x", stride_x)
+	unit["stride_x"] = stride_x
 	_update_pose(unit, target_x, delta)
 	var stride: float = unit.get("stride", 0.0)
-	unit["stride"] = fposmod(stride + absf(unit.visual_x - previous_x) / stride_length, 1.0)
+	if moving:
+		unit["stride"] = fposmod(stride + absf(stride_x - previous_x) / stride_length, 1.0)
 	unit["stride_weight"] = move_toward(unit.get("stride_weight", 0.0), float(moving and unit.hp > 0.0), delta * 9.0)
 
 
 func _update_pose(unit: Dictionary, target_x: float, delta: float) -> void:
 	unit["visual_x"] = lerpf(unit.get("visual_x", target_x), target_x, 1.0 - exp(-20.0 * delta))
+	if unit.has("hit_flash"):
+		unit.hit_flash = maxf(0.0, unit.hit_flash - delta)
 	if unit.hp <= 0.0:
 		unit["fall_time"] = minf(FALL_SECONDS, unit.get("fall_time", 0.0) + delta)
 
@@ -270,7 +298,7 @@ func _draw() -> void:
 	var timer_width := maxf(0.0, size.x - 36.0)
 	draw_rect(Rect2(18.0, 89.0, timer_width, 4.0), Color("#172d26"))
 	draw_rect(Rect2(18.0, 89.0, timer_width * battle.remaining / BattleSession.WAVE_SECONDS, 4.0), Color("#e8bd67"))
-	if not battle.notice.is_empty():
+	if not notice_label.text.is_empty():
 		draw_rect(Rect2(0.0, field_end - 22.0, size.x, 22.0), Color("#263f35"))
 	var ground := 94.0 + field_height * 0.57
 	draw_rect(Rect2(0.0, ground - 34.0, size.x, 91.0), Color("#d9bb82"))
@@ -317,6 +345,7 @@ func _draw_ground_shadow(center: Vector2, extent: float) -> void:
 
 
 func _draw_hero(hero: Dictionary, row: int, center: Vector2) -> void:
+	center.x -= _hit_recoil(hero)
 	var gait: float = hero.get("stride", 0.0)
 	var run_weight: float = hero.get("stride_weight", 0.0)
 	var idle := sin(animation_time * 3.0 + row) * 0.7
@@ -438,6 +467,7 @@ func _draw_skill_effects(ground: float, horizontal_scale: float) -> void:
 
 
 func _draw_enemy(enemy: Dictionary, center: Vector2, extent: float) -> void:
+	center.x += _hit_recoil(enemy)
 	var row: int = ENEMY_COLUMNS[enemy.kind]
 	var stride: float = enemy.get("stride", 0.0)
 	var stride_weight: float = enemy.get("stride_weight", 0.0)
@@ -479,4 +509,10 @@ func _atlas_cell(column: int, row: int) -> Rect2:
 func _draw_hp(unit: Dictionary, position: Vector2) -> void:
 	var start := position - Vector2(15.0, 0.0)
 	draw_rect(Rect2(start, Vector2(30.0, 4.0)), Color("#3a3830"))
-	draw_rect(Rect2(start, Vector2(30.0 * unit.hp / unit.max_hp, 4.0)), Color("#73e57f"))
+	var hit: float = clampf(float(unit.get("hit_flash", 0.0)) / 0.14, 0.0, 1.0)
+	draw_rect(Rect2(start, Vector2(30.0 * unit.hp / unit.max_hp, 4.0)), Color("#73e57f").lerp(Color("#ffc381"), hit))
+
+
+func _hit_recoil(unit: Dictionary) -> float:
+	var remaining: float = unit.get("hit_flash", 0.0)
+	return sin(PI * clampf(remaining / 0.14, 0.0, 1.0)) * 2.5
