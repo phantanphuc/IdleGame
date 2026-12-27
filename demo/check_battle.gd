@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Battle = preload("res://demo/battle_session.gd")
+const Workshop = preload("res://demo/workshop.gd")
 
 
 func _initialize() -> void:
@@ -20,7 +21,7 @@ func _initialize() -> void:
 		if group < 2 and battle.gold != starting_gold:
 			_fail("Subwave granted loot before the wave cleared.")
 			return
-		battle.advance(1.0)
+		battle.advance(2.0)
 		if group < 2 and (battle.heroes[0].hp != 12.0 or battle.heroes[0].skill_wait != 4.0):
 			_fail("Subwave reset health or cooldowns.")
 			return
@@ -61,6 +62,24 @@ func _initialize() -> void:
 	if battle.outcome != "Stage cleared":
 		_fail("Starter squad could not clear the stage with auto-cast (wave %d, group %d)." %
 			[battle.wave + 1, battle.subwave + 1])
+		return
+	battle.start(data)
+	var workshop := Workshop.new()
+	battle.level_hero(0)
+	workshop.craft(battle, "Sword")
+	workshop.roll(battle, 0)
+	if battle.gold != 115 or battle.ore != 6 or battle.gems != 1 or battle.scrolls != 5:
+		_fail("Progression charged the wrong resource amounts.")
+		return
+	workshop.accept(battle)
+	battle.pending_gold = 50
+	workshop.equip(battle, 0)
+	if workshop.weapons[0].level != 2 or battle.heroes[0].level != 2 or not battle.farming or battle.pending_gold != 0:
+		_fail("Reforge, leveling, or equip interruption did not apply.")
+		return
+	battle.restart_stage()
+	if battle.farming or battle.heroes[0].atk <= battle.heroes[0].base_atk or battle.gold != 115:
+		_fail("Restart lost the current demo profile.")
 		return
 	print("Forest battle checks passed.")
 	quit()
