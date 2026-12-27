@@ -16,6 +16,8 @@ These fixtures define expected behavior for the first Godot implementation. Nume
 | Squad change | Switch the active squad during subwave 2 with pending loot. | Same wave, subwave 1, new squad, fresh timer, and no pending loot from the interrupted attempt. |
 | Forge interruption | Save a successful craft, then close before its animation finishes. | On reload, exactly one crafted item exists and the cost was deducted once. |
 | Offline cap | Return after six hours with a rate of 2 Gold Coins per minute. | Grant 600 Gold Coins once for the eligible interval. |
+| Wave recovery | Finish a wave with one defeated hero, damaged survivors, and skills still cooling down. | The next wave starts with all five heroes alive at full HP and cooldowns ready. |
+| Simultaneous clear and defeat | Defeat the last enemy of subwave 3 on the same update as timer expiry or the last hero falling. | Clear the wave and grant its rewards once. If it was Wave 5, complete the stage. |
 
 ## Running the tests
 

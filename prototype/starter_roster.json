@@ -1,0 +1,12 @@
+{
+  "active_squad": ["rowan", "fern", "ember", "wren", "briar"],
+  "auto_cast_default": true,
+  "heroes": [
+    {"id":"rowan","name":"Rowan","weapon":"sword","zone":"front","stats":{"max_hp":160,"atk":16,"def":9,"speed":9},"active":"Shield Bash","automatic":"Second Wind","passive":"Oak Guard"},
+    {"id":"fern","name":"Fern","weapon":"lance","zone":"front","stats":{"max_hp":125,"atk":21,"def":5,"speed":11},"active":"Sweeping Thrust","automatic":"Quick Jab","passive":"Long Reach"},
+    {"id":"ember","name":"Ember","weapon":"staff","zone":"middle","stats":{"max_hp":90,"atk":23,"def":3,"speed":9},"active":"Fireburst","automatic":"Spark","passive":"Kindling"},
+    {"id":"wren","name":"Wren","weapon":"bow","zone":"back","stats":{"max_hp":100,"atk":20,"def":4,"speed":12},"active":"Piercing Shot","automatic":"Double Shot","passive":"Steady Hand"},
+    {"id":"briar","name":"Briar","weapon":"staff","zone":"back","stats":{"max_hp":110,"atk":13,"def":4,"speed":10},"active":"Mend","automatic":"First Aid","passive":"Field Care"}
+  ],
+  "starting_wallet":{"gold":200,"experience_scroll":6,"skill_scroll":3,"iron_ore":8,"green_gem":2}
+}

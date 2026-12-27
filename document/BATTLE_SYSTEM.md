@@ -40,6 +40,8 @@ A battle attempt is defeated when either:
 
 Each wave has its own defeat timer. Starting a new wave resets the timer for that wave.
 
+If the final enemy of the third subwave falls in the same simulation update that the timer expires or the last hero falls, wave clear takes priority. Grant the wave rewards once and advance progression.
+
 After defeat, the player returns to the repeatable infinite-wave battle with weaker enemies. The player can press a **Continue Main Stage** button when ready to attempt the main progression battle again.
 
 Changing equipment during an active main-stage attempt also counts as a defeat, performs the normal defeat cleanup, and returns the player to the infinite-wave battle.
@@ -70,10 +72,36 @@ Within a wave:
 When the next wave begins:
 
 - surviving and defeated heroes are restored and revived;
-- the squad starts the wave with its normal starting HP state;
-- cooldown starting state is reset for the new wave.
+- every hero starts at full HP;
+- attack and skill cooldowns start ready. Triggered skills still wait for their trigger.
 
 This makes each wave one continuous attrition challenge while giving the squad a clean recovery point before the next wave.
+
+## First playable battle
+
+Use one forest-road stage with placeholder art. Start the player with five preassigned heroes and no recruitment step. Each uses a basic attack and one Active Skill for this first build. Add Automatic and Passive skills after this combat loop is playable.
+
+| Hero | Zone | Active Skill |
+| --- | --- | --- |
+| Sword guard | Front | Heavy strike against the nearest enemy |
+| Spear fighter | Front | Sweeping hit against nearby enemies |
+| Fire mage | Middle | Fire burst against an enemy group |
+| Archer | Back | Strong shot against one enemy |
+| Staff healer | Back | Heal the living ally with the lowest HP percentage |
+
+Use three regular enemies (melee raider, armored brute, ranged caster) and one boss. Each wave has three subwaves. Use a mixed or reinforced group for its third subwave, with the boss occupying the final group of Wave 5.
+
+| Wave | What it tests |
+| --- | --- |
+| 1 | Automatic positioning and basic attacks against melee enemies |
+| 2 | Timing a single-target Active Skill against an armored brute |
+| 3 | Healing and back-line pressure from ranged casters |
+| 4 | Timing area damage against mixed groups |
+| 5 | Managing skills and HP across two groups before the boss |
+
+Use a provisional 60-second timer per wave, one fire-tagged skill, and Gold Coins plus one material as test drops. Leave elemental reactions for a separate test once their rules are defined. Include the manual/auto-cast toggle, the weaker infinite-wave fallback, and Continue Main Stage. Forge, gacha, Base and final art can follow after this battle works.
+
+The build is playable when all five heroes can finish the stage, HP and cooldowns carry between subwaves, the squad recovers between waves, and victory grants the wave's drops once. Also verify that defeat reaches the fallback and switching screens leaves battle running.
 
 ## Player Input
 
