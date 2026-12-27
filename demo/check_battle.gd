@@ -1,0 +1,71 @@
+extends SceneTree
+
+const Battle = preload("res://demo/battle_session.gd")
+
+
+func _initialize() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/starter_roster.json"))
+	var battle := Battle.new()
+	battle.start(data)
+	battle.auto_cast = false
+	var starting_gold: int = battle.gold
+	battle.heroes[0].hp = 12.0
+	battle.heroes[0].skill_wait = 4.0
+	for group in range(3):
+		for enemy in battle.enemies:
+			enemy.hp = 0.0
+		if group == 2:
+			battle.remaining = 0.0
+		battle.advance(0.0)
+		if group < 2 and battle.gold != starting_gold:
+			_fail("Subwave granted loot before the wave cleared.")
+			return
+		battle.advance(1.0)
+		if group < 2 and (battle.heroes[0].hp != 12.0 or battle.heroes[0].skill_wait != 4.0):
+			_fail("Subwave reset health or cooldowns.")
+			return
+	if battle.wave != 1 or battle.subwave != 0 or battle.gold <= starting_gold:
+		_fail("Clear did not beat the timer or grant rewards.")
+		return
+	if battle.heroes[0].hp != battle.heroes[0].max_hp or battle.heroes[0].skill_wait != 0.0:
+		_fail("Next wave did not restore the squad.")
+		return
+	battle.pending_gold = 99
+	battle.remaining = 0.0
+	battle.advance(0.0)
+	battle.advance(1.0)
+	if not battle.farming or battle.pending_gold != 0:
+		_fail("Defeat did not discard loot and enter farming.")
+		return
+	battle.continue_main_stage()
+	if battle.farming or battle.wave != 1 or battle.subwave != 0:
+		_fail("Continue did not restart the failed wave.")
+		return
+	battle.start(data)
+	var shots_seen := false
+	for tick in range(60 * 300):
+		battle.advance(1.0 / 60.0)
+		shots_seen = shots_seen or not battle.projectile_events.is_empty()
+		battle.projectile_events.clear()
+		if battle.transition == 0.0:
+			for hero in battle.heroes:
+				for ally in battle.heroes:
+					if hero.hp > 0.0 and ally.hp > 0.0 and hero.zone > ally.zone and hero.x > ally.x:
+						_fail("A hero moved ahead of a living hero in a forward zone.")
+						return
+		if battle.outcome == "Stage cleared" or battle.outcome == "Defeat":
+			break
+	if not shots_seen:
+		_fail("No ranged attack emitted a projectile.")
+		return
+	if battle.outcome != "Stage cleared":
+		_fail("Starter squad could not clear the stage with auto-cast (wave %d, group %d)." %
+			[battle.wave + 1, battle.subwave + 1])
+		return
+	print("Forest battle checks passed.")
+	quit()
+
+
+func _fail(message: String) -> void:
+	push_error(message)
+	quit(1)
