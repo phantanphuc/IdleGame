@@ -2,8 +2,6 @@ extends RefCounted
 
 const WAVE_SECONDS := 60.0
 const POSITIONS := [130.0, 108.0, 81.0, 55.0, 36.0]
-const COOLDOWNS := [8.0, 9.0, 10.0, 9.0, 10.0]
-const RANGES := [26.0, 36.0, 108.0, 136.0, 130.0]
 const ATTACK_INTERVAL := 1.4
 const ENEMY_WINDUP := {"r": 0.18, "v": 0.25, "a": 0.29, "b": 0.34}
 const ADVANCE_SECONDS := 0.9
@@ -27,6 +25,7 @@ const ENEMY_STATS := {
 }
 
 var heroes: Array[Dictionary] = []
+var owned_heroes: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var projectile_events: Array[Dictionary] = []
 var skill_events: Array[Dictionary] = []
@@ -49,6 +48,7 @@ var camera_offset := 0.0
 var advance_origins: Array[float] = []
 var wave_attempt := 0
 var notice := ""
+var highest_wave_cleared := 0
 
 
 func start(roster: Dictionary) -> void:
@@ -60,40 +60,63 @@ func start(roster: Dictionary) -> void:
 	remaining = WAVE_SECONDS
 	auto_cast = roster.auto_cast_default
 	wave = 0
+	highest_wave_cleared = 0
 	road_distance = 0.0
 	farming = false
 	gold = int(roster.starting_wallet.gold)
 	ore = int(roster.starting_wallet.iron_ore)
 	scrolls = int(roster.starting_wallet.experience_scroll)
 	gems = int(roster.starting_wallet.green_gem)
-	for index in range(roster.active_squad.size()):
-		var hero_id: String = roster.active_squad[index]
-		for definition in roster.heroes:
-			if definition.id != hero_id:
-				continue
-			var unit := _unit(POSITIONS[index], float(definition.stats.max_hp),
-				float(definition.stats.atk), float(definition.stats.def), RANGES[index])
-			unit["name"] = definition.name
-			unit["id"] = hero_id
-			unit["level"] = 1
-			unit["base_hp"] = unit.max_hp
-			unit["base_atk"] = unit.atk
-			unit["base_def"] = unit.defense
-			unit["gear_atk"] = 0.0
-			unit["gear_def"] = 0.0
-			unit["base_speed"] = float(definition.stats.speed)
-			unit["speed"] = unit.base_speed
-			unit["skill"] = definition.active
-			unit["row"] = index
-			unit["zone"] = ZONES[definition.zone]
-			unit["projectile"] = {"ember": 1, "wren": 0, "briar": 2}.get(hero_id, -1)
-			heroes.append(unit)
-			break
+	owned_heroes.clear()
+	for definition: Dictionary in roster.heroes:
+		var unit := _unit(0.0, float(definition.stats.max_hp),
+			float(definition.stats.atk), float(definition.stats.def), float(definition.reach))
+		unit.merge({
+			"name": definition.name, "id": definition.id, "weapon": definition.weapon,
+			"level": 1, "base_hp": unit.max_hp, "base_atk": unit.atk, "base_def": unit.defense,
+			"gear_atk": 0.0, "gear_def": 0.0, "base_speed": float(definition.stats.speed),
+			"speed": float(definition.stats.speed), "skill": definition.active, "art": int(definition.art),
+			"effect": int(definition.effect), "cooldown": float(definition.cooldown),
+			"zone": ZONES[definition.zone], "projectile": int(definition.projectile),
+		})
+		owned_heroes.append(unit)
+	for id: String in roster.active_squad:
+		heroes.append(find_hero(id))
 	_start_wave()
 
 
+func find_hero(id: String) -> Dictionary:
+	for hero in owned_heroes:
+		if hero.id == id:
+			return hero
+	return {}
+
+
+func replace_squad_member(slot: int, id: String) -> String:
+	var hero := find_hero(id)
+	if slot < 0 or slot >= heroes.size() or hero.is_empty() or hero in heroes:
+		return "Choose a reserve hero and an occupied squad slot."
+	heroes[slot] = hero
+	var formation: Array[Dictionary] = []
+	for zone in range(ZONES.size()):
+		for member in heroes:
+			if member.zone == zone:
+				formation.append(member)
+	heroes = formation
+	farming = false
+	notice = "Squad changed · wave restarted"
+	_start_wave()
+	return "%s joined the active squad." % hero.name
+
+
 func level_hero(index: int) -> String:
-	var hero := heroes[index]
+	return level_owned_hero(heroes[index].id)
+
+
+func level_owned_hero(id: String) -> String:
+	var hero := find_hero(id)
+	if hero.is_empty():
+		return "Hero unavailable."
 	if hero.level >= 5:
 		return "This hero has reached the demo cap."
 	if gold < 20 or scrolls < 1:
@@ -151,6 +174,7 @@ func _start_wave() -> void:
 	pending_ore = 0
 	for index in range(heroes.size()):
 		var hero := heroes[index]
+		hero["row"] = index
 		hero.hp = hero.max_hp
 		hero.x = POSITIONS[index]
 		hero.attack_wait = 0.0
@@ -190,6 +214,9 @@ func _unit(x: float, hp: float, atk: float, defense: float, reach: float) -> Dic
 func advance(delta: float) -> void:
 	if transition > 0.0:
 		transition = maxf(0.0, transition - delta)
+		for hero in heroes:
+			hero.flash = maxf(0.0, hero.flash - delta)
+			hero["moving"] = false
 		if advancing:
 			var progress := clampf(1.0 - transition / ADVANCE_SECONDS, 0.0, 1.0)
 			var travel := smoothstep(0.0, 1.0, progress)
@@ -230,32 +257,47 @@ func use_skill(index: int) -> bool:
 	return cast
 
 
+func can_use_skill(index: int) -> bool:
+	if not outcome.is_empty() or transition > 0.0 or index < 0 or index >= heroes.size():
+		return false
+	var hero := heroes[index]
+	return hero.hp > 0.0 and hero.skill_wait <= 0.0 and not _skill_target(hero).is_empty()
+
+
+func _skill_target(hero: Dictionary) -> Dictionary:
+	if hero.effect != 4:
+		var target := _closest(hero, enemies)
+		if not target.is_empty() and absf(hero.x - target.x) <= hero.reach:
+			return target
+		return {}
+	var patient: Dictionary = {}
+	for ally in heroes:
+		if ally.hp <= 0.0 or ally.hp >= ally.max_hp:
+			continue
+		if patient.is_empty() or ally.hp / ally.max_hp < patient.hp / patient.max_hp:
+			patient = ally
+	return patient
+
+
 func _cast_skill(index: int) -> bool:
 	var hero := heroes[index]
 	if hero.hp <= 0.0 or hero.skill_wait > 0.0:
 		return false
 	var impacts: Array[Vector2] = []
-	if index == 4:
-		var patient: Dictionary = {}
-		for ally in heroes:
-			if ally.hp <= 0.0 or ally.hp >= ally.max_hp:
-				continue
-			if patient.is_empty() or ally.hp / ally.max_hp < patient.hp / patient.max_hp:
-				patient = ally
-		if patient.is_empty():
-			return false
-		patient.hp = minf(patient.max_hp, patient.hp + patient.max_hp * 0.25)
-		impacts.append(Vector2(patient.x, (patient.row - 2) * 18.0 - 22.0))
+	var effect: int = hero.effect
+	var target := _skill_target(hero)
+	if target.is_empty():
+		return false
+	if effect == 4:
+		target.hp = minf(target.max_hp, target.hp + target.max_hp * 0.25)
+		impacts.append(Vector2(target.x, (target.row - 2) * 18.0 - 22.0))
 	else:
-		var target := _closest(hero, enemies)
-		if target.is_empty() or absf(hero.x - target.x) > hero.reach:
-			return false
-		var scale: float = [1.8, 1.4, 1.3, 2.0][index]
+		var scale: float = [1.8, 1.4, 1.3, 2.0][effect]
 		var impact_x: float = target.x
 		impacts.append(Vector2(target.x, (target.row - 2) * 18.0 - 22.0))
 		_hit(hero, target, scale)
-		if index == 1 or index == 2:
-			var remaining_targets := 1 if index == 1 else 2
+		if effect == 1 or effect == 2:
+			var remaining_targets := 1 if effect == 1 else 2
 			for enemy in enemies:
 				if remaining_targets == 0:
 					break
@@ -264,8 +306,8 @@ func _cast_skill(index: int) -> bool:
 					impacts.append(Vector2(enemy.x, (enemy.row - 2) * 18.0 - 22.0))
 					remaining_targets -= 1
 	hero.flash = 0.36
-	hero.skill_wait = COOLDOWNS[index]
-	skill_events.append({"hero": index, "name": hero.skill, "impacts": impacts,
+	hero.skill_wait = hero.cooldown
+	skill_events.append({"hero": hero.art, "effect": effect, "name": hero.skill, "impacts": impacts,
 		"origin": Vector2(hero.x, (hero.row - 2) * 18.0 - 26.0), "age": 0.0})
 	return true
 
@@ -343,6 +385,7 @@ func _resolve_outcome() -> void:
 			ore += pending_ore
 			if not farming:
 				scrolls += 1
+				highest_wave_cleared = maxi(highest_wave_cleared, wave + 1)
 			notice = "+%d Gold · +%d Iron Ore" % [pending_gold, pending_ore]
 			pending_gold = 0
 			pending_ore = 0

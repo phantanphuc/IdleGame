@@ -6,15 +6,29 @@ const LEVEL_CAP := 5
 var weapons: Array[Dictionary] = []
 var equipped: Dictionary = {}
 var candidate: Dictionary = {}
+var camp_lantern := false
 
 
 func craft(battle, kind: String) -> String:
-	if not WEAPONS.has(kind) or battle.gold < 40 or battle.ore < 2:
-		return "Crafting needs 40 Gold and 2 Iron Ore."
-	battle.gold -= 40
-	battle.ore -= 2
-	weapons.append({"kind": kind, "level": 1, "atk_bp": 0, "def_bp": 0})
-	return "%s crafted." % kind
+	return craft_batch(battle, kind, 1)
+
+
+func craft_batch(battle, kind: String, quantity: int) -> String:
+	if (not kind.is_empty() and not WEAPONS.has(kind)) or quantity < 1:
+		return "Choose a valid recipe and quantity."
+	var gold_cost := 40 * quantity
+	var ore_cost := 2 * quantity
+	if battle.gold < gold_cost or battle.ore < ore_cost:
+		return "Crafting needs %d Gold and %d Iron Ore." % [gold_cost, ore_cost]
+	battle.gold -= gold_cost
+	battle.ore -= ore_cost
+	var recipes := WEAPONS.keys()
+	var results := PackedStringArray()
+	for index in range(quantity):
+		var result: String = recipes.pick_random() if kind.is_empty() else kind
+		weapons.append({"kind": result, "level": 1, "atk_bp": 0, "def_bp": 0, "locked": false})
+		results.append(result)
+	return "Crafted " + ", ".join(results) + "."
 
 
 func roll(battle, index: int) -> String:
@@ -53,22 +67,43 @@ func accept(battle) -> String:
 	weapon.def_bp = candidate.def_bp
 	weapon.level += 1
 	candidate.clear()
-	if equipped.get(weapon.kind, -1) == index:
-		equip(battle, index)
+	var owner := equipped_owner(index)
+	if not owner.is_empty():
+		equip(battle, index, owner)
 	return "%s reforged to level %d." % [weapon.kind, weapon.level]
 
 
-func equip(battle, index: int) -> String:
+func equipped_owner(index: int) -> String:
+	for id: String in equipped:
+		if equipped[id] == index:
+			return id
+	return ""
+
+
+func equip(battle, index: int, hero_id := "") -> String:
+	if index < 0 or index >= weapons.size():
+		return "Weapon unavailable."
 	var weapon := weapons[index]
-	for hero: Dictionary in battle.heroes:
-		if hero.id == WEAPONS[weapon.kind]:
-			hero.gear_atk = attack(weapon)
-			hero.gear_def = defense(weapon)
-			battle.refresh_hero_stats(hero)
-			equipped[weapon.kind] = index
-			battle.interrupt_for_gear()
-			return "%s equipped by %s." % [weapon.kind, hero.name]
-	return "No matching hero."
+	var id: String = WEAPONS[weapon.kind] if hero_id.is_empty() else hero_id
+	var hero: Dictionary = battle.find_hero(id)
+	if hero.is_empty() or String(hero.weapon).capitalize() != weapon.kind:
+		return "No matching hero."
+	var previous_owner := equipped_owner(index)
+	var affects_squad: bool = hero in battle.heroes
+	if not previous_owner.is_empty() and previous_owner != id:
+		var previous: Dictionary = battle.find_hero(previous_owner)
+		previous.gear_atk = 0.0
+		previous.gear_def = 0.0
+		battle.refresh_hero_stats(previous)
+		affects_squad = affects_squad or previous in battle.heroes
+		equipped.erase(previous_owner)
+	hero.gear_atk = attack(weapon)
+	hero.gear_def = defense(weapon)
+	battle.refresh_hero_stats(hero)
+	equipped[id] = index
+	if affects_squad:
+		battle.interrupt_for_gear()
+	return "%s equipped by %s." % [weapon.kind, hero.name]
 
 
 func attack(weapon: Dictionary) -> float:

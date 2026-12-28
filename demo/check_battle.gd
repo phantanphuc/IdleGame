@@ -81,6 +81,27 @@ func _initialize() -> void:
 	if battle.farming or battle.heroes[0].atk <= battle.heroes[0].base_atk or battle.gold != 115:
 		_fail("Restart lost the current demo profile.")
 		return
+	battle.pending_gold = 99
+	battle.replace_squad_member(2, "alder")
+	battle.replace_squad_member(4, "lark")
+	var ids := battle.heroes.map(func(hero: Dictionary) -> String: return hero.id)
+	if ids != ["rowan", "fern", "alder", "wren", "lark"] or battle.pending_gold != 0 or battle.subwave != 0:
+		_fail("Squad editing did not keep five unique heroes in formation or restart the wave.")
+		return
+	battle.replace_squad_member(0, "lark")
+	if battle.heroes[0].id != "rowan" or battle.find_hero("rowan").level != 2:
+		_fail("Squad editing allowed a duplicate or lost owned progression.")
+		return
+	battle.heroes[0].x = 100.0
+	battle.heroes[4].x = 150.0
+	battle.enemies[0].x = 180.0
+	if not battle.use_skill(4) or battle.skill_events.back().hero != 6 or battle.skill_events.back().effect != 3:
+		_fail("Lark's skill or portrait was tied to the squad slot.")
+		return
+	workshop.equip(battle, 0, "alder")
+	if workshop.equipped_owner(0) != "alder" or battle.find_hero("rowan").gear_atk != 0.0:
+		_fail("A shared weapon was equipped by more than one hero.")
+		return
 	print("Forest battle checks passed.")
 	quit()
 

@@ -4,6 +4,9 @@ debug.log
 # Godot generated files
 .godot/
 
+# Python asset tooling cache
+__pycache__/
+
 # Local exports and builds
 build/
 exports/
